@@ -1,3 +1,5 @@
+import { uncorrectedAngle } from './orientation'
+
 // Phone motion: permission, and turning raw accelerometer data into shakes.
 
 type PermissionRequest = () => Promise<PermissionState | 'granted' | 'denied'>
@@ -112,8 +114,9 @@ export function listenForGravity(): GravityListener {
     let y = Math.sin(beta)
     // Lying flat, "down" points into the screen; keep the last direction.
     if (Math.hypot(x, y) < 0.2) return
-    // Undo the browser's rotation when the page is shown in landscape.
-    const angle = ((screen.orientation?.angle ?? 0) * Math.PI) / 180
+    // Undo any page rotation the browser applied that the portrait lock did
+    // not (only possible off phones).
+    const angle = (uncorrectedAngle() * Math.PI) / 180
     ;[x, y] = [x * Math.cos(angle) + y * Math.sin(angle), -x * Math.sin(angle) + y * Math.cos(angle)]
     // Smooth the direction so the melt sloshes instead of snapping.
     const sx = down[0] + (x - down[0]) * 0.15

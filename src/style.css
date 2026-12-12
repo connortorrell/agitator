@@ -24,6 +24,52 @@
   box-sizing: border-box;
 }
 
+/* Portrait lock (see orientation.ts). When the phone turns sideways, the
+   body is rotated back so the app stays portrait relative to the phone. The
+   phone's physical top and bottom are then on the screen's sides, so the
+   safe areas swap too. */
+:root {
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
+}
+
+:root[data-rotate='90'] {
+  --safe-top: env(safe-area-inset-left);
+  --safe-bottom: env(safe-area-inset-right);
+}
+
+:root[data-rotate='270'] {
+  --safe-top: env(safe-area-inset-right);
+  --safe-bottom: env(safe-area-inset-left);
+}
+
+:root[data-rotate='90'],
+:root[data-rotate='270'] {
+  overflow: hidden;
+}
+
+:root[data-rotate='90'] body,
+:root[data-rotate='270'] body {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--app-width);
+  height: var(--app-height);
+  min-height: 0;
+  overflow-y: auto;
+  transform-origin: 0 0;
+}
+
+/* Turned counterclockwise: the phone's top is on the left of the screen. */
+:root[data-rotate='90'] body {
+  transform: translateY(var(--app-width)) rotate(-90deg);
+}
+
+/* Turned clockwise: the phone's top is on the right of the screen. */
+:root[data-rotate='270'] body {
+  transform: translateX(var(--app-height)) rotate(90deg);
+}
+
 html,
 body {
   margin: 0;
@@ -57,7 +103,7 @@ svg {
 .empty {
   display: grid;
   place-items: center;
-  min-height: 100dvh;
+  min-height: var(--app-height, 100dvh);
 }
 
 .add-big {
@@ -87,7 +133,7 @@ svg {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  padding: calc(env(safe-area-inset-top) + 20px) 16px 12px;
+  padding: calc(var(--safe-top) + 20px) 16px 12px;
 }
 
 .top h1 {
@@ -126,7 +172,7 @@ svg {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 2px;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--safe-bottom);
 }
 
 @media (min-width: 600px) {
@@ -215,7 +261,7 @@ svg {
 
 .viewer__close {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
+  top: calc(var(--safe-top) + 12px);
   left: 16px;
   width: 36px;
   height: 36px;
@@ -230,7 +276,7 @@ svg {
 
 .viewer__delete {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
+  top: calc(var(--safe-top) + 12px);
   right: 16px;
   width: 36px;
   height: 36px;
@@ -258,7 +304,7 @@ svg {
 
 .viewer__filter {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
+  top: calc(var(--safe-top) + 12px);
   left: 50%;
   transform: translateX(-50%);
   height: 36px;
@@ -280,7 +326,7 @@ svg {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 0 32px calc(env(safe-area-inset-bottom) + 24px);
+  padding: 0 32px calc(var(--safe-bottom) + 24px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -351,7 +397,7 @@ svg {
   width: 100%;
   max-width: 420px;
   margin: 0 auto;
-  padding: 0 8px calc(env(safe-area-inset-bottom) + 8px);
+  padding: 0 8px calc(var(--safe-bottom) + 8px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -411,7 +457,7 @@ svg {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  bottom: calc(var(--safe-bottom) + 24px);
   z-index: 20;
   max-width: calc(100% - 48px);
   padding: 12px 18px;
