@@ -276,7 +276,7 @@ svg {
 
 .viewer__delete {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
+  top: calc(var(--safe-top) + 12px);
   right: 16px;
   width: 36px;
   height: 36px;
@@ -397,7 +397,7 @@ svg {
   width: 100%;
   max-width: 420px;
   margin: 0 auto;
-  padding: 0 8px calc(env(safe-area-inset-bottom) + 8px);
+  padding: 0 8px calc(var(--safe-bottom) + 8px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -457,7 +457,7 @@ svg {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  bottom: calc(var(--safe-bottom) + 24px);
   z-index: 20;
   max-width: calc(100% - 48px);
   padding: 12px 18px;
