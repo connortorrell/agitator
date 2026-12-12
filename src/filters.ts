@@ -82,6 +82,91 @@ vec4 effect(vec2 p, vec2 px) {
 }`,
   },
   {
+    // Twists the top one way and the bottom the other, like wringing out a
+    // towel.
+    id: 'wring',
+    name: 'Wring',
+    glsl: /* glsl */ `
+vec4 effect(vec2 p, vec2 px) {
+  vec2 c = toC(p);
+  float k = max(0.0, 1.0 - length(c) / 0.8);
+  float a = (pow(uIntensity, 1.3) * 9.0 + uPulse * 1.5) * c.y * k;
+  c = mat2(cos(a), -sin(a), sin(a), cos(a)) * c;
+  return img(fromC(c));
+}`,
+  },
+  {
+    // A twirl that keeps turning and sucks the middle in.
+    id: 'whirlpool',
+    name: 'Whirlpool',
+    glsl: /* glsl */ `
+vec4 effect(vec2 p, vec2 px) {
+  vec2 c = toC(p);
+  float r = length(c) / 0.75;
+  if (r >= 1.0) return img(p);
+  float s = uIntensity + uPulse * 0.3;
+  float k = 1.0 - r;
+  float a = s * k * k * (7.0 + 3.0 * sin(uTime * 1.5));
+  c = mat2(cos(a), -sin(a), sin(a), cos(a)) * c;
+  if (r > 0.0) c *= pow(r, -s * 0.3);
+  return img(fromC(c));
+}`,
+  },
+  {
+    // Two magnifying bulges that wander around the photo.
+    id: 'bubbles',
+    name: 'Bubbles',
+    glsl: /* glsl */ `
+vec2 bulge(vec2 c, vec2 o, float k) {
+  vec2 d = c - o;
+  float r = length(d) / 0.32;
+  if (r < 1.0) d *= pow(r, k);
+  return o + d;
+}
+vec4 effect(vec2 p, vec2 px) {
+  vec2 c = toC(p);
+  float k = uIntensity * 1.8 + uPulse * 0.4;
+  float t = uTime + uSeed;
+  vec2 a = vec2(sin(t * 0.9) * 0.15 - 0.08, cos(t * 0.7) * 0.15 - 0.05);
+  vec2 b = vec2(cos(t * 0.6 + 2.0) * 0.15 + 0.08, sin(t * 0.8 + 1.0) * 0.15 + 0.05);
+  c = bulge(bulge(c, a, k), b, k);
+  return img(fromC(c));
+}`,
+  },
+  {
+    // Huge on top, tiny on the bottom.
+    id: 'big-brain',
+    name: 'Big Brain',
+    glsl: /* glsl */ `
+vec4 effect(vec2 p, vec2 px) {
+  vec2 c = toC(p);
+  float s = uIntensity + uPulse * 0.25;
+  // Magnify the top of the photo...
+  vec2 o = vec2(0.0, -0.2);
+  vec2 d = c - o;
+  float r = length(d) / 0.55;
+  if (r < 1.0) c = o + d * pow(r, s * 1.3);
+  // ...and pinch the bottom in.
+  c.x *= 1.0 + s * 1.5 * max(0.0, c.y + 0.05);
+  return img(fromC(c));
+}`,
+  },
+  {
+    // Grabs one spot of the photo and pulls it like taffy.
+    id: 'taffy',
+    name: 'Taffy',
+    glsl: /* glsl */ `
+vec4 effect(vec2 p, vec2 px) {
+  vec2 c = toC(p);
+  vec2 o = vec2(hash(uSeed) - 0.5, hash(uSeed + 1.0) - 0.5) * 0.35;
+  float ang = hash(uSeed + 2.0) * 2.0 * PI + sin(uTime * 1.5) * 0.7;
+  vec2 d = c - o;
+  float f = exp(-dot(d, d) / (0.25 * 0.25));
+  c -= vec2(cos(ang), sin(ang)) * f * (uIntensity * 0.3 + uPulse * 0.08);
+  return img(fromC(c));
+}`,
+  },
+  {
     id: 'squeeze',
     name: 'Squeeze',
     glsl: /* glsl */ `
@@ -168,20 +253,6 @@ vec4 effect(vec2 p, vec2 px) {
   float r = length(c);
   c += c / max(r, 0.001) * sin(r * 22.0 - uTime * 7.0) * 0.015 * uIntensity;
   return img(fromC(c));
-}`,
-  },
-  {
-    id: 'kaleidoscope',
-    name: 'Kaleidoscope',
-    glsl: /* glsl */ `
-vec4 effect(vec2 p, vec2 px) {
-  float n = floor(1.0 + uIntensity * 11.0);
-  if (n < 2.0) return img(p);
-  vec2 c = toC(p);
-  float seg = 2.0 * PI / n;
-  float a = mod(atan(c.y, c.x) + uTime * 0.2 * uIntensity + uPulse * 0.3, seg);
-  a = abs(a - seg * 0.5);
-  return img(fromC(vec2(cos(a), sin(a)) * length(c)));
 }`,
   },
   {
