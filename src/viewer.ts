@@ -1,7 +1,7 @@
 import type { Photo } from './store'
 import { randomFilter, type Filter } from './filters'
 import { Renderer } from './renderer'
-import { listenForShakes, requestMotionAccess } from './motion'
+import { listenForGravity, listenForShakes, requestMotionAccess } from './motion'
 
 // One WebGL context for the whole app; iOS limits how many a page can create.
 let renderer: Renderer | null = null
@@ -62,6 +62,9 @@ export function openViewer(photo: Photo) {
     hint.classList.add('viewer__hint--hidden')
   }
   const shakes = listenForShakes(shake)
+  const gravity = listenForGravity()
+  // Arrow keys tilt the "phone" on desktop.
+  let keyGravity: [number, number] | null = null
 
   // Desktop browsers and denied permissions never send motion events; offer
   // a button (or the space bar) instead so the filters can still be tried.
@@ -87,6 +90,13 @@ export function openViewer(photo: Photo) {
       shake(0.4 + Math.random() * 0.6)
     }
     if (event.key === 'Escape') close()
+    const arrows: Record<string, [number, number]> = {
+      ArrowDown: [0, 1],
+      ArrowUp: [0, -1],
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+    }
+    if (arrows[event.key]) keyGravity = arrows[event.key]
   }
   window.addEventListener('keydown', onKey)
 
@@ -100,7 +110,7 @@ export function openViewer(photo: Photo) {
     meterFill.style.transform = `scaleX(${intensity})`
     if (ready) {
       renderer!.resize()
-      renderer!.draw(filter, { intensity, pulse, time: (now - start) / 1000, seed, gravity: [0, 1] })
+      renderer!.draw(filter, { intensity, pulse, time: (now - start) / 1000, seed, gravity: keyGravity ?? gravity.down })
     }
     requestAnimationFrame(frame)
   }
@@ -117,6 +127,7 @@ export function openViewer(photo: Photo) {
     if (!open) return
     open = false
     shakes.stop()
+    gravity.stop()
     window.clearTimeout(fallbackTimer)
     window.removeEventListener('keydown', onKey)
     viewer.classList.add('viewer--closing')

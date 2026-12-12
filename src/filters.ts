@@ -15,6 +15,52 @@ export interface Filter {
 
 export const FILTERS: Filter[] = [
   {
+    // Starts melting the moment the photo opens and drips toward whichever
+    // way is down (uGravity). Shaking speeds it up.
+    id: 'melted-ice-cream',
+    name: 'Melted Ice Cream',
+    emoji: '🍦',
+    autoRate: 0.04,
+    glsl: /* glsl */ `
+float noise(float x) {
+  float i = floor(x);
+  float f = fract(x);
+  return mix(hash(i + uSeed), hash(i + 1.0 + uSeed), f * f * (3.0 - 2.0 * f));
+}
+float softplus(float x, float k) { return k * log(1.0 + exp(x / k)); }
+vec4 effect(vec2 p, vec2 px) {
+  vec2 g = normalize(uGravity);
+  vec2 n = vec2(-g.y, g.x);
+  vec2 s = px - uCenter;
+  // Half the photo's extent along and across gravity, in pixels.
+  float H = 0.5 * (abs(g.x) * uSize.x + abs(g.y) * uSize.y);
+  float W = 0.5 * (abs(n.x) * uSize.x + abs(n.y) * uSize.y);
+  float across = dot(s, n);
+  float along = dot(s, g);
+  float a = across / W;               // -1..1 across the photo
+  float d = (along + H) / (2.0 * H);  // 0 at the top edge, 1 at the bottom
+
+  // Some columns drip much further than others.
+  float drip = 0.45 * noise(a * 3.0) + 0.35 * pow(noise(a * 9.0 + 7.0), 3.0) + 0.2 * pow(noise(a * 21.0 + 3.0), 6.0);
+  float m = uIntensity;
+  float sag = 0.03 + 0.12 * drip;
+  float stretch = 0.12 + 0.55 * drip;
+  // The top only sags; below about a third of the way down it stretches
+  // into drips. The slope stays under 1 so the mapping never folds over.
+  float offset = 2.0 * H * m * (sag + stretch * softplus(d - 0.35, 0.12));
+
+  float wobble = sin(along * 0.015 - uTime * 2.0 + a * 5.0) * 0.012 * W * m + uPulse * 0.02 * W * sin(uTime * 30.0);
+  vec2 src = uCenter + n * (across + wobble) + g * (along - offset);
+  vec4 col = img((src - uCenter) / uSize + 0.5);
+
+  // Stretched areas look glossy and a little sweeter.
+  float smear = clamp(m * stretch * softplus(d - 0.35, 0.12) * 2.0, 0.0, 1.0);
+  float gloss = pow(0.5 + 0.5 * sin(a * 40.0 + d * 3.0), 8.0) * 0.25 * smear;
+  vec3 creamy = mix(col.rgb, col.rgb * 1.08 + 0.04, smear * 0.6) + gloss;
+  return vec4(creamy, col.a);
+}`,
+  },
+  {
     id: 'twirl',
     name: 'Twirl',
     emoji: '🌀',

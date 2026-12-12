@@ -91,3 +91,42 @@ function motionMagnitude(event: DeviceMotionEvent): number | null {
   if (g && g.x !== null && g.y !== null && g.z !== null) return Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81)
   return null
 }
+
+export interface GravityListener {
+  stop(): void
+  // Unit vector pointing toward the ground in screen coordinates (x right,
+  // y down). Straight down the screen until a sensor reading arrives.
+  readonly down: [number, number]
+}
+
+// Tracks which way is down on screen using the phone's orientation.
+export function listenForGravity(): GravityListener {
+  let down: [number, number] = [0, 1]
+
+  const onOrientation = (event: DeviceOrientationEvent) => {
+    if (event.beta === null || event.gamma === null) return
+    const beta = (event.beta * Math.PI) / 180
+    const gamma = (event.gamma * Math.PI) / 180
+    // Gravity projected onto the screen in portrait, y down.
+    let x = Math.cos(beta) * Math.sin(gamma)
+    let y = Math.sin(beta)
+    // Lying flat, "down" points into the screen; keep the last direction.
+    if (Math.hypot(x, y) < 0.2) return
+    // Undo the browser's rotation when the page is shown in landscape.
+    const angle = ((screen.orientation?.angle ?? 0) * Math.PI) / 180
+    ;[x, y] = [x * Math.cos(angle) + y * Math.sin(angle), -x * Math.sin(angle) + y * Math.cos(angle)]
+    // Smooth the direction so the melt sloshes instead of snapping.
+    const sx = down[0] + (x - down[0]) * 0.15
+    const sy = down[1] + (y - down[1]) * 0.15
+    const length = Math.hypot(sx, sy) || 1
+    down = [sx / length, sy / length]
+  }
+
+  window.addEventListener('deviceorientation', onOrientation)
+  return {
+    stop: () => window.removeEventListener('deviceorientation', onOrientation),
+    get down() {
+      return down
+    },
+  }
+}
