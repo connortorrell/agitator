@@ -7,6 +7,9 @@ export interface Photo {
   height: number
   image: Blob
   thumb: Blob
+  // The face cut out on a transparent background (PNG). Missing on photos
+  // added before face cutouts existed; the viewer fills it in.
+  face?: Blob
 }
 
 const DB_NAME = 'agitator'
@@ -45,4 +48,8 @@ export async function listPhotos(): Promise<Photo[]> {
 
 export async function savePhoto(photo: Photo): Promise<void> {
   await request((await store('readwrite')).put(photo))
+}
+
+export async function deletePhoto(id: string): Promise<void> {
+  await request((await store('readwrite')).delete(id))
 }

@@ -1,22 +1,24 @@
-import type { Photo } from './store'
+import { savePhoto, type Photo } from './store'
+import { cutOutFace } from './face'
 
 // Large enough to look sharp full screen, small enough to stay well under
 // mobile GPU texture limits.
 const MAX_SIDE = 2048
 const THUMB_SIDE = 400
 
-function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('Could not encode image'))),
-      'image/jpeg',
+      type,
       quality,
     )
   })
 }
 
 // Decodes an uploaded file, applies its EXIF rotation, and makes a
-// downscaled full image plus a square thumbnail for the gallery.
+// downscaled full image, a square thumbnail for the gallery, and the face
+// cutout. Throws NoFaceError when there is no face to cut out.
 export async function processFile(file: File): Promise<Photo> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
@@ -48,15 +50,32 @@ export async function processFile(file: File): Promise<Photo> {
         THUMB_SIDE,
       )
 
+    const face = await cutOutFace(full)
+
     return {
       id: crypto.randomUUID(),
       createdAt: Date.now(),
       width,
       height,
-      image: await canvasToBlob(full, 0.9),
-      thumb: await canvasToBlob(thumb, 0.8),
+      image: await canvasToBlob(full, 'image/jpeg', 0.9),
+      thumb: await canvasToBlob(thumb, 'image/jpeg', 0.8),
+      face: await canvasToBlob(face, 'image/png'),
     }
   } finally {
     bitmap.close()
   }
+}
+
+// Photos added before face cutouts existed get theirs on first view.
+export async function faceFor(photo: Photo): Promise<Blob> {
+  if (photo.face) return photo.face
+  const bitmap = await createImageBitmap(photo.image)
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  photo.face = await canvasToBlob(await cutOutFace(canvas), 'image/png')
+  await savePhoto(photo)
+  return photo.face
 }

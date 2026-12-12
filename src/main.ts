@@ -1,6 +1,7 @@
 import './style.css'
 import { listPhotos, savePhoto, type Photo } from './store'
 import { processFile } from './process'
+import { NoFaceError } from './face'
 import { openViewer } from './viewer'
 import { lockPortrait } from './orientation'
 
@@ -32,6 +33,8 @@ function pickPhotos() {
 async function addFiles(files: File[]) {
   pending += files.length
   render()
+  let noFace = 0
+  let failed = 0
   // Process one at a time so a big batch doesn't run the phone out of memory.
   for (const file of files) {
     try {
@@ -40,11 +43,36 @@ async function addFiles(files: File[]) {
       photos.unshift(photo)
     } catch (error) {
       console.error('Could not add photo', error)
+      if (error instanceof NoFaceError) noFace++
+      else failed++
     } finally {
       pending--
       render()
     }
   }
+  const plural = (n: number) => (n === 1 ? 'that photo' : `${n} photos`)
+  if (noFace) showToast(`Couldn't find a face in ${plural(noFace)}`)
+  else if (failed) showToast(`Couldn't add ${plural(failed)}`)
+}
+
+function showToast(message: string) {
+  const toast = document.createElement('div')
+  toast.className = 'toast'
+  toast.setAttribute('role', 'status')
+  toast.textContent = message
+  document.body.append(toast)
+  window.setTimeout(() => {
+    toast.classList.add('toast--out')
+    toast.addEventListener('animationend', () => toast.remove(), { once: true })
+  }, 2800)
+}
+
+function removePhoto(photo: Photo) {
+  photos = photos.filter((p) => p.id !== photo.id)
+  const url = thumbUrls.get(photo.id)
+  if (url) URL.revokeObjectURL(url)
+  thumbUrls.delete(photo.id)
+  render()
 }
 
 function thumbUrl(photo: Photo): string {
@@ -92,7 +120,7 @@ function render() {
     tile.className = 'tile'
     tile.setAttribute('aria-label', 'Open photo')
     tile.innerHTML = `<img src="${thumbUrl(photo)}" alt="" decoding="async" />`
-    tile.addEventListener('click', () => openViewer(photo))
+    tile.addEventListener('click', () => openViewer(photo, { onDelete: removePhoto }))
     grid.append(tile)
   }
 }
