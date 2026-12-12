@@ -2,6 +2,8 @@ import type { Photo } from './store'
 import { randomFilter, type Filter } from './filters'
 import { Renderer } from './renderer'
 import { listenForGravity, listenForShakes, requestMotionAccess } from './motion'
+import { faceFor } from './process'
+import { NoFaceError } from './face'
 
 // One WebGL context for the whole app; iOS limits how many a page can create.
 let renderer: Renderer | null = null
@@ -131,12 +133,21 @@ export function openViewer(photo: Photo) {
   }
   requestAnimationFrame(frame)
 
-  void createImageBitmap(photo.image).then((bitmap) => {
-    if (!open) return bitmap.close()
-    renderer!.setImage(bitmap)
-    bitmap.close()
-    ready = true
-  })
+  // Straight alpha: the shaders multiply by alpha themselves, which turns
+  // everything around the face black.
+  void faceFor(photo)
+    .then((face) => createImageBitmap(face, { premultiplyAlpha: 'none' }))
+    .then((bitmap) => {
+      if (!open) return bitmap.close()
+      renderer!.setImage(bitmap)
+      bitmap.close()
+      ready = true
+    })
+    .catch((error) => {
+      console.error('Could not show face', error)
+      hint.textContent = error instanceof NoFaceError ? 'No face in this photo' : 'Could not load face detection'
+      hint.classList.remove('viewer__hint--hidden')
+    })
 
   function close() {
     if (!open) return
