@@ -1,7 +1,8 @@
 // The filter library. Each filter is one GLSL `effect` function; see
-// renderer.ts for the helpers and uniforms it can use. At uIntensity 0 a
-// filter should look close to the untouched photo, and at 1 it should look
-// ridiculous.
+// renderer.ts for the helpers and uniforms it can use. Distortions should
+// work in toC() coordinates and size themselves with faceR() so they land
+// on the person's face. At uIntensity 0 a filter should look close to the
+// untouched photo, and at 1 it should look ridiculous.
 
 export interface Filter {
   id: string
@@ -67,7 +68,7 @@ vec4 effect(vec2 p, vec2 px) {
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);
-  float k = max(0.0, 1.0 - length(c) / 0.75);
+  float k = max(0.0, 1.0 - length(c) / (faceR() * 2.2));
   float a = (pow(uIntensity, 1.4) * 7.0 + uPulse * 0.8) * k * k;
   c = mat2(cos(a), -sin(a), sin(a), cos(a)) * c;
   return img(fromC(c));
@@ -80,7 +81,7 @@ vec4 effect(vec2 p, vec2 px) {
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);
-  float r = length(c) / 0.7;
+  float r = length(c) / (faceR() * 2.0);
   if (r < 1.0) c *= pow(r, uIntensity * 1.6 + uPulse * 0.4);
   return img(fromC(c));
 }`,
@@ -92,7 +93,7 @@ vec4 effect(vec2 p, vec2 px) {
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);
-  float r = length(c) / 0.7;
+  float r = length(c) / (faceR() * 2.0);
   if (r < 1.0 && r > 0.0) c *= pow(r, -(uIntensity * 0.45 + uPulse * 0.1));
   return img(fromC(c));
 }`,
@@ -179,7 +180,7 @@ vec4 effect(vec2 p, vec2 px) {
   c.x *= 1.0 + sin(uTime * 8.0) * w;
   c.y *= 1.0 + cos(uTime * 8.0) * w;
   float r = length(c);
-  c += c / max(r, 0.001) * sin(r * 22.0 - uTime * 7.0) * 0.015 * uIntensity;
+  c += c / max(r, 0.001) * sin(r / faceR() * 7.7 - uTime * 7.0) * 0.04 * faceR() * uIntensity;
   return img(fromC(c));
 }`,
   },

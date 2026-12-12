@@ -1,3 +1,5 @@
+import type { Face } from './face'
+
 // Photos live in IndexedDB on the device. Nothing is ever uploaded.
 
 export interface Photo {
@@ -7,6 +9,9 @@ export interface Photo {
   height: number
   image: Blob
   thumb: Blob
+  // Main face in the photo. null means none was found; missing means the
+  // photo was added before face detection existed.
+  face?: Face | null
 }
 
 const DB_NAME = 'agitator'

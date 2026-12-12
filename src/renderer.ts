@@ -1,4 +1,5 @@
 import type { Filter } from './filters'
+import type { Face } from './face'
 
 // Draws a photo full screen through one filter's fragment shader.
 //
@@ -24,6 +25,7 @@ uniform float uPulse;     // spikes on each shake, then decays to 0
 uniform float uTime;      // seconds since the viewer opened
 uniform float uSeed;      // random per viewing
 uniform vec2 uGravity;    // unit vector pointing down on screen (y down)
+uniform vec4 uFace;       // face center (xy) and size (zw) in image coordinates
 out vec4 outColor;
 
 const float PI = 3.14159265;
@@ -36,10 +38,13 @@ vec4 img(vec2 p) {
   return texture(uImage, p);
 }
 
-// Centered coordinates with square units: the photo spans y in -0.5..0.5.
+// Face-centered coordinates with square units, where 1.0 is the photo's
+// height. faceR() is roughly the face's radius in the same units. Photos
+// without a face use the middle of the photo.
 float aspect() { return uSize.x / uSize.y; }
-vec2 toC(vec2 p) { return (p - 0.5) * vec2(aspect(), 1.0); }
-vec2 fromC(vec2 c) { return c / vec2(aspect(), 1.0) + 0.5; }
+vec2 toC(vec2 p) { return (p - uFace.xy) * vec2(aspect(), 1.0); }
+vec2 fromC(vec2 c) { return c / vec2(aspect(), 1.0) + uFace.xy; }
+float faceR() { return max(0.5 * max(uFace.z * aspect(), uFace.w), 0.1); }
 `
 
 const MAIN = `
@@ -56,6 +61,7 @@ export interface FrameState {
   time: number
   seed: number
   gravity: [number, number]
+  face: Face | null
 }
 
 interface Program {
@@ -63,7 +69,10 @@ interface Program {
   uniforms: Record<string, WebGLUniformLocation | null>
 }
 
-const UNIFORMS = ['uImage', 'uCanvas', 'uCenter', 'uSize', 'uIntensity', 'uPulse', 'uTime', 'uSeed', 'uGravity']
+// Without a face, effects center on the photo at their original size.
+const NO_FACE: Face = { x: 0.15, y: 0.15, width: 0.7, height: 0.7 }
+
+const UNIFORMS = ['uImage', 'uCanvas', 'uCenter', 'uSize', 'uIntensity', 'uPulse', 'uTime', 'uSeed', 'uGravity', 'uFace']
 
 export class Renderer {
   readonly canvas = document.createElement('canvas')
@@ -131,6 +140,8 @@ export class Renderer {
     gl.uniform1f(uniforms.uTime, state.time)
     gl.uniform1f(uniforms.uSeed, state.seed)
     gl.uniform2f(uniforms.uGravity, state.gravity[0], state.gravity[1])
+    const face = state.face ?? NO_FACE
+    gl.uniform4f(uniforms.uFace, face.x + face.width / 2, face.y + face.height / 2, face.width, face.height)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 

@@ -1,4 +1,5 @@
 import type { Photo } from './store'
+import { detectFace, type Face } from './face'
 
 // Large enough to look sharp full screen, small enough to stay well under
 // mobile GPU texture limits.
@@ -48,6 +49,15 @@ export async function processFile(file: File): Promise<Photo> {
         THUMB_SIDE,
       )
 
+    // Filters center on the face. If detection errors (say the model can't
+    // load offline), leave it unset so the viewer tries again later.
+    let face: Face | null | undefined
+    try {
+      face = await detectFace(full)
+    } catch (error) {
+      console.warn('Face detection failed', error)
+    }
+
     return {
       id: crypto.randomUUID(),
       createdAt: Date.now(),
@@ -55,6 +65,7 @@ export async function processFile(file: File): Promise<Photo> {
       height,
       image: await canvasToBlob(full, 0.9),
       thumb: await canvasToBlob(thumb, 0.8),
+      face,
     }
   } finally {
     bitmap.close()

@@ -1,4 +1,5 @@
-import type { Photo } from './store'
+import { savePhoto, type Photo } from './store'
+import { detectFace, type Face } from './face'
 import { randomFilter, type Filter } from './filters'
 import { Renderer } from './renderer'
 import { listenForGravity, listenForShakes, requestMotionAccess } from './motion'
@@ -52,6 +53,7 @@ export function openViewer(photo: Photo) {
   let pulse = 0
   let open = true
   let ready = false
+  let face: Face | null = photo.face ?? null
   const seed = Math.random() * 1000
   const start = performance.now()
   let last = start
@@ -110,17 +112,27 @@ export function openViewer(photo: Photo) {
     meterFill.style.transform = `scaleX(${intensity})`
     if (ready) {
       renderer!.resize()
-      renderer!.draw(filter, { intensity, pulse, time: (now - start) / 1000, seed, gravity: keyGravity ?? gravity.down })
+      renderer!.draw(filter, { intensity, pulse, time: (now - start) / 1000, seed, gravity: keyGravity ?? gravity.down, face })
     }
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
 
-  void createImageBitmap(photo.image).then((bitmap) => {
+  void createImageBitmap(photo.image).then(async (bitmap) => {
     if (!open) return bitmap.close()
     renderer!.setImage(bitmap)
-    bitmap.close()
     ready = true
+    // Photos added before face detection existed get it on first open.
+    if (photo.face === undefined) {
+      try {
+        photo.face = await detectFace(bitmap)
+        face = photo.face
+        await savePhoto(photo)
+      } catch (error) {
+        console.warn('Face detection failed', error)
+      }
+    }
+    bitmap.close()
   })
 
   function close() {
