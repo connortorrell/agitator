@@ -41,13 +41,13 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   viewer.tabIndex = -1
   viewer.innerHTML = `
     <div class="viewer__stage"></div>
-    <button class="viewer__close" type="button" aria-label="Close">
+    <button class="viewer__close glass" type="button" aria-label="Close">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
-    <button class="viewer__delete" type="button" aria-label="Delete photo">
+    <button class="viewer__delete glass" type="button" aria-label="Delete photo">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
     </button>
-    <button class="viewer__filter" type="button" aria-haspopup="dialog">
+    <button class="viewer__filter glass" type="button" aria-haspopup="menu" aria-expanded="false">
       <span class="viewer__filter-name">${filter.name}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
     </button>
@@ -56,12 +56,15 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
       <button class="viewer__shake" type="button" hidden>Shake</button>
       <div class="viewer__meter"><div class="viewer__meter-fill"></div></div>
     </div>
-    <div class="sheet sheet--filters" hidden>
-      <div class="sheet__panel" role="dialog" aria-label="Choose filter">
-        <div class="sheet__group sheet__group--scroll">
-          ${FILTERS.map((option) => `<button class="sheet__action sheet__option" type="button" data-filter="${option.id}">${option.name}</button>`).join('')}
-        </div>
-        <button class="sheet__action sheet__action--cancel" type="button">Cancel</button>
+    <div class="menu" hidden>
+      <div class="menu__panel glass" role="menu" aria-label="Choose filter">
+        ${FILTERS.map(
+          (option) => `
+          <button class="menu__item" type="button" role="menuitemradio" aria-checked="false" data-filter="${option.id}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            <span>${option.name}</span>
+          </button>`,
+        ).join('')}
       </div>
     </div>
     <div class="sheet sheet--delete" hidden>
@@ -208,30 +211,40 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   }
   viewer.querySelector('.viewer__close')!.addEventListener('click', close)
 
-  // Sheets close from Cancel or a tap on the dimmed area around them.
-  const sheets = [...viewer.querySelectorAll<HTMLElement>('.sheet')]
+  // Sheets and the filter menu close from Cancel or a tap outside them.
+  const filterButton = viewer.querySelector<HTMLElement>('.viewer__filter')!
+  const sheets = [...viewer.querySelectorAll<HTMLElement>('.sheet, .menu')]
   for (const s of sheets) {
     s.addEventListener('click', (event) => {
       if (event.target === s) s.hidden = true
     })
-    s.querySelector('.sheet__action--cancel')!.addEventListener('click', () => {
+    s.querySelector('.sheet__action--cancel')?.addEventListener('click', () => {
       s.hidden = true
     })
   }
 
-  // The filter name opens a list of every filter to switch to.
-  const filterSheet = viewer.querySelector<HTMLElement>('.sheet--filters')!
+  // The filter name drops down a menu of every filter to switch to.
+  const filterMenu = viewer.querySelector<HTMLElement>('.menu')!
   const filterName = viewer.querySelector<HTMLElement>('.viewer__filter-name')!
-  const filterOptions = [...filterSheet.querySelectorAll<HTMLButtonElement>('.sheet__option')]
-  viewer.querySelector('.viewer__filter')!.addEventListener('click', () => {
-    for (const option of filterOptions) option.classList.toggle('sheet__option--current', option.dataset.filter === filter.id)
-    filterSheet.hidden = false
+  const filterOptions = [...filterMenu.querySelectorAll<HTMLButtonElement>('.menu__item')]
+  // Keeps the button's open state in step however the menu was closed.
+  new MutationObserver(() => filterButton.setAttribute('aria-expanded', String(!filterMenu.hidden))).observe(filterMenu, {
+    attributes: true,
+    attributeFilter: ['hidden'],
+  })
+  filterButton.addEventListener('click', () => {
+    if (!filterMenu.hidden) {
+      filterMenu.hidden = true
+      return
+    }
+    for (const option of filterOptions) option.setAttribute('aria-checked', String(option.dataset.filter === filter.id))
+    filterMenu.hidden = false
     // Long lists scroll; start with the current filter in view.
-    filterOptions.find((option) => option.dataset.filter === filter.id)?.scrollIntoView({ block: 'center' })
+    filterOptions.find((option) => option.dataset.filter === filter.id)?.scrollIntoView({ block: 'nearest' })
   })
   for (const option of filterOptions) {
     option.addEventListener('click', () => {
-      filterSheet.hidden = true
+      filterMenu.hidden = true
       const chosen = FILTERS.find((f) => f.id === option.dataset.filter)
       if (!chosen || chosen === filter) return
       filter = chosen
