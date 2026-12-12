@@ -46,3 +46,7 @@ export async function listPhotos(): Promise<Photo[]> {
 export async function savePhoto(photo: Photo): Promise<void> {
   await request((await store('readwrite')).put(photo))
 }
+
+export async function deletePhoto(id: string): Promise<void> {
+  await request((await store('readwrite')).delete(id))
+}
