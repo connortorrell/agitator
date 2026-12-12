@@ -1,5 +1,5 @@
 import type { Photo } from './store'
-import { randomFilter, type Filter } from './filters'
+import { FILTERS, randomFilter, type Filter } from './filters'
 import { Renderer } from './renderer'
 import { listenForGravity, listenForShakes, requestMotionAccess } from './motion'
 import { deletePhoto } from './store'
@@ -23,7 +23,8 @@ export interface ViewerOptions {
   onDelete?: (photo: Photo) => void
 }
 
-// Opens a photo full screen with a random filter. Must be called directly
+// Opens a photo full screen with a random filter, which can be changed from
+// the filter name at the top. Must be called directly
 // from a tap handler so the motion permission prompt is allowed.
 export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   const motionAccess = requestMotionAccess()
@@ -32,7 +33,7 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   // context never draws again, so start over with a fresh one.
   if (!renderer || renderer.isContextLost()) renderer = new Renderer()
   renderer.canvas.width = 0 // Clears the previous photo until this one loads.
-  const filter = randomFilter(lastFilter)
+  let filter = randomFilter(lastFilter)
   lastFilter = filter
 
   const viewer = document.createElement('div')
@@ -46,13 +47,24 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
     <button class="viewer__delete" type="button" aria-label="Delete photo">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
     </button>
-    <div class="viewer__filter">${filter.name}</div>
+    <button class="viewer__filter" type="button" aria-haspopup="dialog">
+      <span class="viewer__filter-name">${filter.name}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+    </button>
     <div class="viewer__bottom">
       <p class="viewer__hint">Shake your phone</p>
       <button class="viewer__shake" type="button" hidden>Shake</button>
       <div class="viewer__meter"><div class="viewer__meter-fill"></div></div>
     </div>
-    <div class="sheet" hidden>
+    <div class="sheet sheet--filters" hidden>
+      <div class="sheet__panel" role="dialog" aria-label="Choose filter">
+        <div class="sheet__group sheet__group--scroll">
+          ${FILTERS.map((option) => `<button class="sheet__action sheet__option" type="button" data-filter="${option.id}">${option.name}</button>`).join('')}
+        </div>
+        <button class="sheet__action sheet__action--cancel" type="button">Cancel</button>
+      </div>
+    </div>
+    <div class="sheet sheet--delete" hidden>
       <div class="sheet__panel" role="dialog" aria-label="Delete photo">
         <div class="sheet__group">
           <p class="sheet__message">This photo will be deleted from Agitator.</p>
@@ -116,9 +128,10 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   })
   shakeButton.addEventListener('click', () => shake(0.4 + Math.random() * 0.6))
   const onKey = (event: KeyboardEvent) => {
-    // While the delete sheet is up, keys only dismiss it.
-    if (!sheet.hidden) {
-      if (event.key === 'Escape') hideSheet()
+    // While a sheet is up, keys only dismiss it.
+    const openSheet = sheets.find((s) => !s.hidden)
+    if (openSheet) {
+      if (event.key === 'Escape') openSheet.hidden = true
       return
     }
     // A focused button handles Space itself; anywhere else it shakes.
@@ -195,18 +208,50 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   }
   viewer.querySelector('.viewer__close')!.addEventListener('click', close)
 
+  // Sheets close from Cancel or a tap on the dimmed area around them.
+  const sheets = [...viewer.querySelectorAll<HTMLElement>('.sheet')]
+  for (const s of sheets) {
+    s.addEventListener('click', (event) => {
+      if (event.target === s) s.hidden = true
+    })
+    s.querySelector('.sheet__action--cancel')!.addEventListener('click', () => {
+      s.hidden = true
+    })
+  }
+
+  // The filter name opens a list of every filter to switch to.
+  const filterSheet = viewer.querySelector<HTMLElement>('.sheet--filters')!
+  const filterName = viewer.querySelector<HTMLElement>('.viewer__filter-name')!
+  const filterOptions = [...filterSheet.querySelectorAll<HTMLButtonElement>('.sheet__option')]
+  viewer.querySelector('.viewer__filter')!.addEventListener('click', () => {
+    for (const option of filterOptions) option.classList.toggle('sheet__option--current', option.dataset.filter === filter.id)
+    filterSheet.hidden = false
+    // Long lists scroll; start with the current filter in view.
+    filterOptions.find((option) => option.dataset.filter === filter.id)?.scrollIntoView({ block: 'center' })
+  })
+  for (const option of filterOptions) {
+    option.addEventListener('click', () => {
+      filterSheet.hidden = true
+      const chosen = FILTERS.find((f) => f.id === option.dataset.filter)
+      if (!chosen || chosen === filter) return
+      filter = chosen
+      lastFilter = chosen
+      filterName.textContent = chosen.name
+      // Start the new filter fresh, so a melt begins melting again.
+      auto = 0
+      boost = 0
+      intensity = 0
+    })
+  }
+
   // Delete asks first with an action sheet, like the Photos app.
-  const sheet = viewer.querySelector<HTMLElement>('.sheet')!
+  const sheet = viewer.querySelector<HTMLElement>('.sheet--delete')!
   const hideSheet = () => {
     sheet.hidden = true
   }
   viewer.querySelector('.viewer__delete')!.addEventListener('click', () => {
     sheet.hidden = false
   })
-  sheet.addEventListener('click', (event) => {
-    if (event.target === sheet) hideSheet()
-  })
-  sheet.querySelector('.sheet__action--cancel')!.addEventListener('click', hideSheet)
   sheet.querySelector('.sheet__action--destructive')!.addEventListener('click', async () => {
     try {
       await deletePhoto(photo.id)
