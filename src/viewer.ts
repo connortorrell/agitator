@@ -1,7 +1,8 @@
-import { deletePhoto, type Photo } from './store'
+import type { Photo } from './store'
 import { randomFilter, type Filter } from './filters'
 import { Renderer } from './renderer'
 import { listenForGravity, listenForShakes, requestMotionAccess } from './motion'
+import { deletePhoto } from './store'
 
 // One WebGL context for the whole app; iOS limits how many a page can create.
 let renderer: Renderer | null = null
