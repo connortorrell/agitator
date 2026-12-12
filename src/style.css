@@ -1,0 +1,230 @@
+:root {
+  --bg: #ffffff;
+  --fg: #000000;
+  --muted: #8e8e93;
+  --tile: #e5e5ea;
+  --accent: #007aff;
+  --add-bg: #f2f2f7;
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --fg: #ffffff;
+    --tile: #1c1c1e;
+    --accent: #0a84ff;
+    --add-bg: #1c1c1e;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
+/* Empty state: one big plus button. */
+.empty {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+}
+
+.add-big {
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: var(--add-bg);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  transition: transform 0.15s ease;
+}
+
+.add-big svg {
+  width: 72px;
+  height: 72px;
+  stroke-width: 2.6;
+}
+
+.add-big:active,
+.add-small:active {
+  transform: scale(0.92);
+}
+
+/* Library header, styled after the Photos app large title. */
+.top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 20px) 16px 12px;
+}
+
+.top h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.count {
+  margin: 2px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.add-small {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--add-bg);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+  transition: transform 0.15s ease;
+}
+
+.add-small svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.6;
+}
+
+/* Tight square grid, three across on phones. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (min-width: 600px) {
+  .grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  .grid {
+    grid-template-columns: repeat(7, 1fr);
+  }
+}
+
+.tile {
+  display: block;
+  aspect-ratio: 1;
+  background: var(--tile);
+  overflow: hidden;
+}
+
+.tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.15s ease;
+}
+
+.tile:active img {
+  opacity: 0.7;
+}
+
+.tile--pending {
+  animation: pulse 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Full screen viewer. */
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #000;
+  touch-action: none;
+  overscroll-behavior: none;
+  animation: viewer-in 0.22s ease-out;
+}
+
+.viewer--closing {
+  animation: viewer-out 0.18s ease-in forwards;
+}
+
+@keyframes viewer-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes viewer-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.viewer__image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.viewer__close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(60, 60, 67, 0.6);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+
+.viewer__close svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.8;
+}
