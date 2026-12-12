@@ -2,6 +2,7 @@ import type { Photo } from './store'
 import { randomFilter, type Filter } from './filters'
 import { Renderer } from './renderer'
 import { listenForGravity, listenForShakes, requestMotionAccess } from './motion'
+import { deletePhoto } from './store'
 import { faceFor } from './process'
 import { NoFaceError } from './face'
 
@@ -17,9 +18,14 @@ const STEP_MAX = 0.18
 const DECAY_DELAY_S = 1
 const DECAY_RATE = 0.15
 
+export interface ViewerOptions {
+  // Called after the photo has been deleted from storage.
+  onDelete?: (photo: Photo) => void
+}
+
 // Opens a photo full screen with a random filter. Must be called directly
 // from a tap handler so the motion permission prompt is allowed.
-export function openViewer(photo: Photo) {
+export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   const motionAccess = requestMotionAccess()
 
   // iOS can drop the WebGL context while the app is in the background; a lost
@@ -37,11 +43,23 @@ export function openViewer(photo: Photo) {
     <button class="viewer__close" type="button" aria-label="Close">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
+    <button class="viewer__delete" type="button" aria-label="Delete photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+    </button>
     <div class="viewer__filter"><span>${filter.emoji}</span> ${filter.name}</div>
     <div class="viewer__bottom">
       <p class="viewer__hint">Shake your phone</p>
       <button class="viewer__shake" type="button" hidden>Shake</button>
       <div class="viewer__meter"><div class="viewer__meter-fill"></div></div>
+    </div>
+    <div class="sheet" hidden>
+      <div class="sheet__panel" role="dialog" aria-label="Delete photo">
+        <div class="sheet__group">
+          <p class="sheet__message">This photo will be deleted from Agitator.</p>
+          <button class="sheet__action sheet__action--destructive" type="button">Delete Photo</button>
+        </div>
+        <button class="sheet__action sheet__action--cancel" type="button">Cancel</button>
+      </div>
     </div>`
   viewer.querySelector('.viewer__stage')!.append(renderer.canvas)
   document.body.append(viewer)
@@ -98,6 +116,11 @@ export function openViewer(photo: Photo) {
   })
   shakeButton.addEventListener('click', () => shake(0.4 + Math.random() * 0.6))
   const onKey = (event: KeyboardEvent) => {
+    // While the delete sheet is up, keys only dismiss it.
+    if (!sheet.hidden) {
+      if (event.key === 'Escape') hideSheet()
+      return
+    }
     // A focused button handles Space itself; anywhere else it shakes.
     if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault()
@@ -160,4 +183,28 @@ export function openViewer(photo: Photo) {
     viewer.addEventListener('animationend', () => viewer.remove(), { once: true })
   }
   viewer.querySelector('.viewer__close')!.addEventListener('click', close)
+
+  // Delete asks first with an action sheet, like the Photos app.
+  const sheet = viewer.querySelector<HTMLElement>('.sheet')!
+  const hideSheet = () => {
+    sheet.hidden = true
+  }
+  viewer.querySelector('.viewer__delete')!.addEventListener('click', () => {
+    sheet.hidden = false
+  })
+  sheet.addEventListener('click', (event) => {
+    if (event.target === sheet) hideSheet()
+  })
+  sheet.querySelector('.sheet__action--cancel')!.addEventListener('click', hideSheet)
+  sheet.querySelector('.sheet__action--destructive')!.addEventListener('click', async () => {
+    try {
+      await deletePhoto(photo.id)
+    } catch (error) {
+      console.error('Could not delete photo', error)
+      hideSheet()
+      return
+    }
+    close()
+    options.onDelete?.(photo)
+  })
 }

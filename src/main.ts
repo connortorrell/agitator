@@ -64,6 +64,14 @@ function showToast(message: string) {
   }, 2800)
 }
 
+function removePhoto(photo: Photo) {
+  photos = photos.filter((p) => p.id !== photo.id)
+  const url = thumbUrls.get(photo.id)
+  if (url) URL.revokeObjectURL(url)
+  thumbUrls.delete(photo.id)
+  render()
+}
+
 function thumbUrl(photo: Photo): string {
   let url = thumbUrls.get(photo.id)
   if (!url) {
@@ -109,7 +117,7 @@ function render() {
     tile.className = 'tile'
     tile.setAttribute('aria-label', 'Open photo')
     tile.innerHTML = `<img src="${thumbUrl(photo)}" alt="" decoding="async" />`
-    tile.addEventListener('click', () => openViewer(photo))
+    tile.addEventListener('click', () => openViewer(photo, { onDelete: removePhoto }))
     grid.append(tile)
   }
 }
