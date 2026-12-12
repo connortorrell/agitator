@@ -94,6 +94,10 @@ export class Renderer {
     this.imageSize = [image.width, image.height]
   }
 
+  isContextLost(): boolean {
+    return this.gl.isContextLost()
+  }
+
   // Matches the canvas resolution to its on-screen size.
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 3)
