@@ -16,13 +16,16 @@ const STEP_MAX = 0.18
 export function openViewer(photo: Photo) {
   const motionAccess = requestMotionAccess()
 
-  renderer ??= new Renderer()
+  // iOS can drop the WebGL context while the app is in the background; a lost
+  // context never draws again, so start over with a fresh one.
+  if (!renderer || renderer.isContextLost()) renderer = new Renderer()
   renderer.canvas.width = 0 // Clears the previous photo until this one loads.
   const filter = randomFilter(lastFilter)
   lastFilter = filter
 
   const viewer = document.createElement('div')
   viewer.className = 'viewer'
+  viewer.tabIndex = -1
   viewer.innerHTML = `
     <div class="viewer__stage"></div>
     <button class="viewer__close" type="button" aria-label="Close">
@@ -36,6 +39,9 @@ export function openViewer(photo: Photo) {
     </div>`
   viewer.querySelector('.viewer__stage')!.append(renderer.canvas)
   document.body.append(viewer)
+  // Take focus off the thumbnail underneath, or Space would click it again
+  // and open a second viewer on top of this one.
+  viewer.focus({ preventScroll: true })
 
   const hint = viewer.querySelector<HTMLElement>('.viewer__hint')!
   const shakeButton = viewer.querySelector<HTMLButtonElement>('.viewer__shake')!
@@ -59,14 +65,27 @@ export function openViewer(photo: Photo) {
 
   // Desktop browsers and denied permissions never send motion events; offer
   // a button (or the space bar) instead so the filters can still be tried.
-  const fallbackTimer = window.setTimeout(() => {
-    if (shakes.hasSensor) return
+  const showFallback = (message: string) => {
+    hint.textContent = message
     shakeButton.hidden = false
-    hint.textContent = 'No motion sensor found'
-  }, 1500)
+  }
+  // Only start the no-sensor timeout once permission is answered: the iOS
+  // prompt can stay on screen much longer than the timeout.
+  let fallbackTimer: number | undefined
+  void motionAccess.then((granted) => {
+    if (!open) return
+    if (!granted) return showFallback('Motion access is off')
+    fallbackTimer = window.setTimeout(() => {
+      if (!shakes.hasSensor) showFallback('No motion sensor found')
+    }, 1500)
+  })
   shakeButton.addEventListener('click', () => shake(0.4 + Math.random() * 0.6))
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === ' ') shake(0.4 + Math.random() * 0.6)
+    // A focused button handles Space itself; anywhere else it shakes.
+    if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+      event.preventDefault()
+      shake(0.4 + Math.random() * 0.6)
+    }
     if (event.key === 'Escape') close()
   }
   window.addEventListener('keydown', onKey)
@@ -92,10 +111,6 @@ export function openViewer(photo: Photo) {
     renderer!.setImage(bitmap)
     bitmap.close()
     ready = true
-  })
-
-  void motionAccess.then((granted) => {
-    if (!granted) hint.textContent = 'Motion access is off'
   })
 
   function close() {
