@@ -35,7 +35,7 @@ export function openViewer(photo: Photo) {
     <button class="viewer__close" type="button" aria-label="Close">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
-    <div class="viewer__filter"><span>${filter.emoji}</span> ${filter.name}</div>
+    <div class="viewer__filter">${filter.name}</div>
     <div class="viewer__bottom">
       <p class="viewer__hint">Shake your phone</p>
       <button class="viewer__shake" type="button" hidden>Shake</button>
