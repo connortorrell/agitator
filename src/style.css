@@ -453,6 +453,9 @@ svg {
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
+  }
+}
+
 /* Short message that floats above the grid, then fades. */
 .toast {
   position: fixed;
