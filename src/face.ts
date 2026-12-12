@@ -9,9 +9,9 @@ import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?ur
 const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
 
-// The outline follows the jaw and hairline; push it out a little so the cut
-// doesn't clip cheeks and chin, then soften the edge.
-const OUTLINE_GROWTH = 1.06
+// Softens the cut along the jaw and hairline. The blur spreads a little past
+// the outline, so the outline itself is used as is: any bigger and ears and
+// collars show at the edges.
 const FEATHER = 0.03 // of the face height
 // Empty space around the face, so it sits in the middle of the screen with
 // room for the filters to throw it around.
@@ -72,15 +72,8 @@ export async function cutOutFace(source: HTMLCanvasElement): Promise<HTMLCanvasE
     oval.map((i): [number, number] => [face[i].x * source.width, face[i].y * source.height])
   const outline = faces.map(toPixels).reduce((a, b) => (area(b) > area(a) ? b : a))
 
-  const cx = outline.reduce((sum, p) => sum + p[0], 0) / outline.length
-  const cy = outline.reduce((sum, p) => sum + p[1], 0) / outline.length
-  const grown = outline.map(([x, y]): [number, number] => [
-    cx + (x - cx) * OUTLINE_GROWTH,
-    cy + (y - cy) * OUTLINE_GROWTH,
-  ])
-
-  const xs = grown.map((p) => p[0])
-  const ys = grown.map((p) => p[1])
+  const xs = outline.map((p) => p[0])
+  const ys = outline.map((p) => p[1])
   const faceW = Math.max(...xs) - Math.min(...xs)
   const faceH = Math.max(...ys) - Math.min(...ys)
   const pad = PADDING * Math.max(faceW, faceH)
@@ -100,7 +93,7 @@ export async function cutOutFace(source: HTMLCanvasElement): Promise<HTMLCanvasE
   ctx.shadowBlur = FEATHER * faceH * scale
   ctx.shadowOffsetX = shift
   ctx.beginPath()
-  for (const [x, y] of grown) ctx.lineTo((x - left) * scale - shift, (y - top) * scale)
+  for (const [x, y] of outline) ctx.lineTo((x - left) * scale - shift, (y - top) * scale)
   ctx.closePath()
   ctx.fill()
 
