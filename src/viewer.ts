@@ -1,27 +1,126 @@
 import type { Photo } from './store'
+import { randomFilter, type Filter } from './filters'
+import { Renderer } from './renderer'
+import { listenForShakes, requestMotionAccess } from './motion'
 
-// Full screen view of one photo. Tapping the close button returns to the grid.
+// One WebGL context for the whole app; iOS limits how many a page can create.
+let renderer: Renderer | null = null
+let lastFilter: Filter | undefined
+
+// Each shake raises intensity by this much, scaled up for harder shakes.
+const STEP_MIN = 0.04
+const STEP_MAX = 0.18
+
+// Opens a photo full screen with a random filter. Must be called directly
+// from a tap handler so the motion permission prompt is allowed.
 export function openViewer(photo: Photo) {
-  const url = URL.createObjectURL(photo.image)
+  const motionAccess = requestMotionAccess()
+
+  // iOS can drop the WebGL context while the app is in the background; a lost
+  // context never draws again, so start over with a fresh one.
+  if (!renderer || renderer.isContextLost()) renderer = new Renderer()
+  renderer.canvas.width = 0 // Clears the previous photo until this one loads.
+  const filter = randomFilter(lastFilter)
+  lastFilter = filter
+
   const viewer = document.createElement('div')
   viewer.className = 'viewer'
+  viewer.tabIndex = -1
   viewer.innerHTML = `
-    <img class="viewer__image" src="${url}" alt="" />
+    <div class="viewer__stage"></div>
     <button class="viewer__close" type="button" aria-label="Close">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-    </button>`
+    </button>
+    <div class="viewer__filter"><span>${filter.emoji}</span> ${filter.name}</div>
+    <div class="viewer__bottom">
+      <p class="viewer__hint">Shake your phone</p>
+      <button class="viewer__shake" type="button" hidden>Shake</button>
+      <div class="viewer__meter"><div class="viewer__meter-fill"></div></div>
+    </div>`
+  viewer.querySelector('.viewer__stage')!.append(renderer.canvas)
+  document.body.append(viewer)
+  // Take focus off the thumbnail underneath, or Space would click it again
+  // and open a second viewer on top of this one.
+  viewer.focus({ preventScroll: true })
 
-  const close = () => {
+  const hint = viewer.querySelector<HTMLElement>('.viewer__hint')!
+  const shakeButton = viewer.querySelector<HTMLButtonElement>('.viewer__shake')!
+  const meterFill = viewer.querySelector<HTMLElement>('.viewer__meter-fill')!
+
+  let target = 0
+  let intensity = 0
+  let pulse = 0
+  let open = true
+  let ready = false
+  const seed = Math.random() * 1000
+  const start = performance.now()
+  let last = start
+
+  const shake = (severity: number) => {
+    target = Math.min(1, target + STEP_MIN + (STEP_MAX - STEP_MIN) * severity)
+    pulse = Math.max(pulse, 0.4 + 0.6 * severity)
+    hint.classList.add('viewer__hint--hidden')
+  }
+  const shakes = listenForShakes(shake)
+
+  // Desktop browsers and denied permissions never send motion events; offer
+  // a button (or the space bar) instead so the filters can still be tried.
+  const showFallback = (message: string) => {
+    hint.textContent = message
+    shakeButton.hidden = false
+  }
+  // Only start the no-sensor timeout once permission is answered: the iOS
+  // prompt can stay on screen much longer than the timeout.
+  let fallbackTimer: number | undefined
+  void motionAccess.then((granted) => {
+    if (!open) return
+    if (!granted) return showFallback('Motion access is off')
+    fallbackTimer = window.setTimeout(() => {
+      if (!shakes.hasSensor) showFallback('No motion sensor found')
+    }, 1500)
+  })
+  shakeButton.addEventListener('click', () => shake(0.4 + Math.random() * 0.6))
+  const onKey = (event: KeyboardEvent) => {
+    // A focused button handles Space itself; anywhere else it shakes.
+    if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+      event.preventDefault()
+      shake(0.4 + Math.random() * 0.6)
+    }
+    if (event.key === 'Escape') close()
+  }
+  window.addEventListener('keydown', onKey)
+
+  const frame = (now: number) => {
+    if (!open) return
+    const dt = Math.min(0.1, (now - last) / 1000)
+    last = now
+    target = Math.min(1, target + (filter.autoRate ?? 0) * dt)
+    intensity += (target - intensity) * Math.min(1, dt * 6)
+    pulse *= Math.exp(-dt * 5)
+    meterFill.style.transform = `scaleX(${intensity})`
+    if (ready) {
+      renderer!.resize()
+      renderer!.draw(filter, { intensity, pulse, time: (now - start) / 1000, seed, gravity: [0, 1] })
+    }
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+
+  void createImageBitmap(photo.image).then((bitmap) => {
+    if (!open) return bitmap.close()
+    renderer!.setImage(bitmap)
+    bitmap.close()
+    ready = true
+  })
+
+  function close() {
+    if (!open) return
+    open = false
+    shakes.stop()
+    window.clearTimeout(fallbackTimer)
+    window.removeEventListener('keydown', onKey)
     viewer.classList.add('viewer--closing')
-    viewer.addEventListener(
-      'animationend',
-      () => {
-        viewer.remove()
-        URL.revokeObjectURL(url)
-      },
-      { once: true },
-    )
+    viewer.addEventListener('animationend', () => viewer.remove(), { once: true })
   }
   viewer.querySelector('.viewer__close')!.addEventListener('click', close)
-  document.body.append(viewer)
 }
