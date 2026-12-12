@@ -124,7 +124,8 @@ svg {
 }
 
 .add-big:active,
-.add-small:active {
+.add-small:active,
+.face-toggle:active {
   transform: scale(0.92);
 }
 
@@ -149,7 +150,13 @@ svg {
   color: var(--muted);
 }
 
-.add-small {
+.top__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.add-small,
+.face-toggle {
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -161,7 +168,20 @@ svg {
   transition: transform 0.15s ease;
 }
 
-.add-small svg {
+.face-toggle {
+  transition:
+    transform 0.15s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.face-toggle[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.add-small svg,
+.face-toggle svg {
   width: 20px;
   height: 20px;
   stroke-width: 2.6;

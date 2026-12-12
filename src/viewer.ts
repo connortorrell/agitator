@@ -4,7 +4,7 @@ import { Renderer } from './renderer'
 import { listenForGravity, listenForShakes, requestMotionAccess } from './motion'
 import { deletePhoto } from './store'
 import { faceFor } from './process'
-import { NoFaceError } from './face'
+import { faceOnly } from './settings'
 
 // One WebGL context for the whole app; iOS limits how many a page can create.
 let renderer: Renderer | null = null
@@ -156,21 +156,32 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   }
   requestAnimationFrame(frame)
 
-  // Straight alpha: the shaders multiply by alpha themselves, which turns
-  // everything around the face black.
-  void faceFor(photo)
-    .then((face) => createImageBitmap(face, { premultiplyAlpha: 'none' }))
-    .then((bitmap) => {
-      if (!open) return bitmap.close()
-      renderer!.setImage(bitmap)
-      bitmap.close()
-      ready = true
-    })
-    .catch((error) => {
-      console.error('Could not show face', error)
-      hint.textContent = error instanceof NoFaceError ? 'No face in this photo' : 'Could not load face detection'
-      hint.classList.remove('viewer__hint--hidden')
-    })
+  const showNote = (message: string) => {
+    hint.textContent = message
+    hint.classList.remove('viewer__hint--hidden')
+  }
+  // With Face only on, show just the face cut out on black. The cutout keeps
+  // straight alpha: the shaders multiply by alpha themselves, which turns
+  // everything around the face black. Otherwise show the whole photo.
+  const loadImage = async (): Promise<ImageBitmap> => {
+    if (faceOnly()) {
+      try {
+        const face = await faceFor(photo)
+        if (face) return await createImageBitmap(face, { premultiplyAlpha: 'none' })
+        showNote('No face found in this photo')
+      } catch (error) {
+        console.error('Could not cut out face', error)
+        showNote('Could not load face detection')
+      }
+    }
+    return createImageBitmap(photo.image)
+  }
+  void loadImage().then((bitmap) => {
+    if (!open) return bitmap.close()
+    renderer!.setImage(bitmap)
+    bitmap.close()
+    ready = true
+  })
 
   function close() {
     if (!open) return
