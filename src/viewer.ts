@@ -10,6 +10,10 @@ let lastFilter: Filter | undefined
 // Each shake raises intensity by this much, scaled up for harder shakes.
 const STEP_MIN = 0.04
 const STEP_MAX = 0.18
+// Shaking wears off: after a short pause the boost drains at this rate per
+// second, so a full meter empties in about seven seconds of rest.
+const DECAY_DELAY_S = 1
+const DECAY_RATE = 0.15
 
 // Opens a photo full screen with a random filter. Must be called directly
 // from a tap handler so the motion permission prompt is allowed.
@@ -47,7 +51,12 @@ export function openViewer(photo: Photo) {
   const shakeButton = viewer.querySelector<HTMLButtonElement>('.viewer__shake')!
   const meterFill = viewer.querySelector<HTMLElement>('.viewer__meter-fill')!
 
-  let target = 0
+  // Intensity has two parts: lasting progress, and a boost from shaking that
+  // wears off. Filters that progress on their own (a melt can't un-melt)
+  // put shakes into the lasting part instead.
+  let auto = 0
+  let boost = 0
+  let sinceShake = 0
   let intensity = 0
   let pulse = 0
   let open = true
@@ -57,7 +66,10 @@ export function openViewer(photo: Photo) {
   let last = start
 
   const shake = (severity: number) => {
-    target = Math.min(1, target + STEP_MIN + (STEP_MAX - STEP_MIN) * severity)
+    const step = STEP_MIN + (STEP_MAX - STEP_MIN) * severity
+    if (filter.autoRate) auto = Math.min(1, auto + step)
+    else boost = Math.min(1, boost + step)
+    sinceShake = 0
     pulse = Math.max(pulse, 0.4 + 0.6 * severity)
     hint.classList.add('viewer__hint--hidden')
   }
@@ -104,7 +116,10 @@ export function openViewer(photo: Photo) {
     if (!open) return
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
-    target = Math.min(1, target + (filter.autoRate ?? 0) * dt)
+    auto = Math.min(1, auto + (filter.autoRate ?? 0) * dt)
+    sinceShake += dt
+    if (sinceShake > DECAY_DELAY_S) boost = Math.max(0, boost - DECAY_RATE * dt)
+    const target = Math.min(1, auto + boost)
     intensity += (target - intensity) * Math.min(1, dt * 6)
     pulse *= Math.exp(-dt * 5)
     meterFill.style.transform = `scaleX(${intensity})`
