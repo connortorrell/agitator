@@ -1,8 +1,8 @@
 # Agitator
 
-Add a photo of a friend and the app cuts out just their face. Tap it to get a random filter, then shake your phone to make the filter more intense.
+Add a photo of a friend, tap it to get a random filter, then shake your phone to make the filter more intense. Turn on **Face only** (the face button next to +) to cut each photo down to just the face on a black screen.
 
-The app runs entirely in the browser as a PWA. Photos are kept on the device in IndexedDB and never uploaded. Faces are found on the device with MediaPipe; the first photo you add downloads Google's face model (about 4 MB), so that step needs a connection.
+The app runs entirely in the browser as a PWA. Photos are kept on the device in IndexedDB and never uploaded. Faces are found on the device with MediaPipe; the first time Face only cuts out a face it downloads Google's face model (about 4 MB), so that step needs a connection.
 
 ## Development
 

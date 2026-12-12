@@ -1,5 +1,5 @@
 import { savePhoto, type Photo } from './store'
-import { cutOutFace } from './face'
+import { cutOutFace, NoFaceError } from './face'
 
 // Large enough to look sharp full screen, small enough to stay well under
 // mobile GPU texture limits.
@@ -17,8 +17,7 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
 }
 
 // Decodes an uploaded file, applies its EXIF rotation, and makes a
-// downscaled full image, a square thumbnail for the gallery, and the face
-// cutout. Throws NoFaceError when there is no face to cut out.
+// downscaled full image plus a square thumbnail for the gallery.
 export async function processFile(file: File): Promise<Photo> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
@@ -50,8 +49,6 @@ export async function processFile(file: File): Promise<Photo> {
         THUMB_SIDE,
       )
 
-    const face = await cutOutFace(full)
-
     return {
       id: crypto.randomUUID(),
       createdAt: Date.now(),
@@ -59,23 +56,28 @@ export async function processFile(file: File): Promise<Photo> {
       height,
       image: await canvasToBlob(full, 'image/jpeg', 0.9),
       thumb: await canvasToBlob(thumb, 'image/jpeg', 0.8),
-      face: await canvasToBlob(face, 'image/png'),
     }
   } finally {
     bitmap.close()
   }
 }
 
-// Photos added before face cutouts existed get theirs on first view.
-export async function faceFor(photo: Photo): Promise<Blob> {
-  if (photo.face) return photo.face
+// Cuts out the face the first time it's needed and saves it with the photo.
+// Resolves to null when the photo has no face.
+export async function faceFor(photo: Photo): Promise<Blob | null> {
+  if (photo.face !== undefined) return photo.face
   const bitmap = await createImageBitmap(photo.image)
   const canvas = document.createElement('canvas')
   canvas.width = bitmap.width
   canvas.height = bitmap.height
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
   bitmap.close()
-  photo.face = await canvasToBlob(await cutOutFace(canvas), 'image/png')
+  try {
+    photo.face = await canvasToBlob(await cutOutFace(canvas), 'image/png')
+  } catch (error) {
+    if (!(error instanceof NoFaceError)) throw error
+    photo.face = null
+  }
   await savePhoto(photo)
   return photo.face
 }

@@ -1,7 +1,7 @@
 import './style.css'
 import { listPhotos, savePhoto, type Photo } from './store'
 import { processFile } from './process'
-import { NoFaceError } from './face'
+import { faceOnly, setFaceOnly } from './settings'
 import { openViewer } from './viewer'
 import { lockPortrait } from './orientation'
 
@@ -33,7 +33,6 @@ function pickPhotos() {
 async function addFiles(files: File[]) {
   pending += files.length
   render()
-  let noFace = 0
   let failed = 0
   // Process one at a time so a big batch doesn't run the phone out of memory.
   for (const file of files) {
@@ -43,16 +42,13 @@ async function addFiles(files: File[]) {
       photos.unshift(photo)
     } catch (error) {
       console.error('Could not add photo', error)
-      if (error instanceof NoFaceError) noFace++
-      else failed++
+      failed++
     } finally {
       pending--
       render()
     }
   }
-  const plural = (n: number) => (n === 1 ? 'that photo' : `${n} photos`)
-  if (noFace) showToast(`Couldn't find a face in ${plural(noFace)}`)
-  else if (failed) showToast(`Couldn't add ${plural(failed)}`)
+  if (failed) showToast(`Couldn't add ${failed === 1 ? 'that photo' : `${failed} photos`}`)
 }
 
 function showToast(message: string) {
@@ -85,6 +81,14 @@ function thumbUrl(photo: Photo): string {
 }
 
 const PLUS_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>`
+const FACE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M9 10v.01M15 10v.01M8.8 14.2c1.7 2 4.7 2 6.4 0" /></svg>`
+
+function toggleFaceOnly(button: HTMLElement) {
+  const on = !faceOnly()
+  setFaceOnly(on)
+  button.setAttribute('aria-pressed', String(on))
+  showToast(on ? 'Face only: photos open as just the face' : 'Face only off: photos open whole')
+}
 
 function render() {
   if (photos.length === 0 && pending === 0) {
@@ -103,10 +107,15 @@ function render() {
         <h1>Agitator</h1>
         <p class="count">${count} ${count === 1 ? 'Photo' : 'Photos'}</p>
       </div>
-      <button class="add-small" type="button" aria-label="Add photos">${PLUS_ICON}</button>
+      <div class="top__actions">
+        <button class="face-toggle" type="button" aria-label="Face only" aria-pressed="${faceOnly()}">${FACE_ICON}</button>
+        <button class="add-small" type="button" aria-label="Add photos">${PLUS_ICON}</button>
+      </div>
     </header>
     <main class="grid"></main>`
   app.querySelector('.add-small')!.addEventListener('click', pickPhotos)
+  const faceToggle = app.querySelector<HTMLElement>('.face-toggle')!
+  faceToggle.addEventListener('click', () => toggleFaceOnly(faceToggle))
 
   const grid = app.querySelector('.grid')!
   for (let i = 0; i < pending; i++) {

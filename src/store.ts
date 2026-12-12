@@ -7,9 +7,9 @@ export interface Photo {
   height: number
   image: Blob
   thumb: Blob
-  // The face cut out on a transparent background (PNG). Missing on photos
-  // added before face cutouts existed; the viewer fills it in.
-  face?: Blob
+  // The face cut out on a transparent background (PNG), made the first time
+  // the photo is viewed with Face only on. null means no face was found.
+  face?: Blob | null
 }
 
 const DB_NAME = 'agitator'
