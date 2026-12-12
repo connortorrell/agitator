@@ -46,7 +46,7 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
     <button class="viewer__delete" type="button" aria-label="Delete photo">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
     </button>
-    <div class="viewer__filter"><span>${filter.emoji}</span> ${filter.name}</div>
+    <div class="viewer__filter">${filter.name}</div>
     <div class="viewer__bottom">
       <p class="viewer__hint">Shake your phone</p>
       <button class="viewer__shake" type="button" hidden>Shake</button>

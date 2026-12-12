@@ -6,7 +6,6 @@
 export interface Filter {
   id: string
   name: string
-  emoji: string
   glsl: string
   // Intensity added per second without shaking, for filters that progress
   // on their own.
@@ -19,7 +18,6 @@ export const FILTERS: Filter[] = [
     // way is down (uGravity). Shaking speeds it up.
     id: 'melted-ice-cream',
     name: 'Melted Ice Cream',
-    emoji: '🍦',
     autoRate: 0.04,
     glsl: /* glsl */ `
 float noise(float x) {
@@ -63,7 +61,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'twirl',
     name: 'Twirl',
-    emoji: '🌀',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);
@@ -76,7 +73,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'fisheye',
     name: 'Fisheye',
-    emoji: '🐟',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);
@@ -88,7 +84,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'squeeze',
     name: 'Squeeze',
-    emoji: '🤏',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);
@@ -100,26 +95,21 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'underwater',
     name: 'Underwater',
-    emoji: '🐠',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
-  float s = uIntensity;
-  float w = s + uPulse * 0.5;
+  if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) return vec4(0.0);
+  // Rolling waves at a few sizes and speeds, like looking through water.
+  float w = uIntensity + uPulse * 0.4;
   vec2 q = p;
-  q.x += (sin(p.y * 18.0 + uTime * 2.2) * 0.012 + sin(p.y * 7.0 - uTime * 1.3) * 0.01) * w;
-  q.y += cos(p.x * 15.0 + uTime * 1.8) * 0.012 * w;
-  vec4 col = img(q);
-  vec3 sea = mix(col.rgb, col.rgb * vec3(0.35, 0.75, 1.0) + vec3(0.0, 0.08, 0.16), s);
-  float caustic = pow(0.5 + 0.5 * sin(p.x * 40.0 + sin(p.y * 30.0 + uTime * 2.0) * 2.0 + uTime), 6.0);
-  sea += caustic * 0.25 * s;
-  sea *= mix(1.0, 1.0 - 0.4 * p.y, s);
-  return vec4(sea, col.a);
+  q.x += (sin(p.y * 9.0 + uTime * 1.6) * 0.022 + sin(p.y * 23.0 - uTime * 2.7) * 0.008 + sin((p.x + p.y) * 5.0 + uTime * 0.9) * 0.012) * w;
+  q.y += (cos(p.x * 8.0 + uTime * 1.3) * 0.018 + cos(p.x * 19.0 + uTime * 2.3) * 0.007) * w;
+  // Clamp so the edges ripple instead of showing gaps.
+  return img(clamp(q, 0.0, 1.0));
 }`,
   },
   {
     id: 'broken-tv',
     name: 'Broken TV',
-    emoji: '📺',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   float s = uIntensity;
@@ -140,7 +130,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'blocky',
     name: 'Blocky',
-    emoji: '🧱',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   float s = clamp(uIntensity + uPulse * 0.1, 0.0, 1.0);
@@ -152,7 +141,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'heat-vision',
     name: 'Heat Vision',
-    emoji: '🔥',
     glsl: /* glsl */ `
 vec3 heat(float t) {
   vec3 a = mix(vec3(0.0, 0.0, 0.3), vec3(0.5, 0.0, 0.6), smoothstep(0.0, 0.3, t));
@@ -171,7 +159,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'jelly',
     name: 'Jelly',
-    emoji: '🍮',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);
@@ -186,7 +173,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'kaleidoscope',
     name: 'Kaleidoscope',
-    emoji: '🔮',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   float n = floor(1.0 + uIntensity * 11.0);
@@ -201,7 +187,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'noodle',
     name: 'Noodle',
-    emoji: '🍜',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);
@@ -215,7 +200,6 @@ vec4 effect(vec2 p, vec2 px) {
   {
     id: 'dizzy',
     name: 'Dizzy',
-    emoji: '😵‍💫',
     glsl: /* glsl */ `
 vec4 effect(vec2 p, vec2 px) {
   vec2 c = toC(p);

@@ -3,6 +3,9 @@ import { listPhotos, savePhoto, type Photo } from './store'
 import { processFile } from './process'
 import { NoFaceError } from './face'
 import { openViewer } from './viewer'
+import { lockPortrait } from './orientation'
+
+lockPortrait()
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 
