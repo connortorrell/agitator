@@ -32,7 +32,10 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
   // iOS can drop the WebGL context while the app is in the background; a lost
   // context never draws again, so start over with a fresh one.
   if (!renderer || renderer.isContextLost()) renderer = new Renderer()
-  renderer.canvas.width = 0 // Clears the previous photo until this one loads.
+  // The canvas is shared between viewers and still holds the last photo
+  // drawn. iOS keeps showing that even after a resize, so hide the canvas
+  // until this photo has drawn.
+  renderer.canvas.style.visibility = 'hidden'
   let filter = randomFilter(lastFilter)
   lastFilter = filter
 
@@ -164,6 +167,7 @@ export function openViewer(photo: Photo, options: ViewerOptions = {}) {
     if (ready) {
       renderer!.resize()
       renderer!.draw(filter, { intensity, pulse, time: (now - start) / 1000, seed, gravity: keyGravity ?? gravity.down })
+      renderer!.canvas.style.visibility = ''
     }
     requestAnimationFrame(frame)
   }
